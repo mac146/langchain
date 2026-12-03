@@ -29,6 +29,10 @@ if TYPE_CHECKING:
     from langchain.tools import BaseTool
 
 
+_READ_ONLY_KEYS = ("readOnlyHint", "read_only_hint")
+_IDEMPOTENT_KEYS = ("idempotentHint", "idempotent_hint")
+
+
 def _safe_to_repeat(tool: BaseTool | None) -> bool:
     """Check whether a tool's own hints allow calling it again after a failure.
 
@@ -37,8 +41,10 @@ def _safe_to_repeat(tool: BaseTool | None) -> bool:
     effect. Tools that declare MCP tool annotations in `metadata` (as
     `langchain-mcp-adapters` does from the server's `readOnlyHint` and
     `idempotentHint`) are only safe to repeat when one of these hints is `True`;
-    the MCP specification's default for both is `False`. Tools without these hints
-    are treated as before.
+    the MCP specification's default for both is `False`. Both spellings are read:
+    `mcp` 1.x dumps annotations as `readOnlyHint` / `idempotentHint`, `mcp` 2.x as
+    `read_only_hint` / `idempotent_hint`. Tools without these hints are treated as
+    before.
 
     Args:
         tool: The tool being called, if known.
@@ -48,9 +54,10 @@ def _safe_to_repeat(tool: BaseTool | None) -> bool:
         idempotent, `True` otherwise.
     """
     metadata = (tool.metadata if tool is not None else None) or {}
-    if "readOnlyHint" not in metadata and "idempotentHint" not in metadata:
+    hints = [*_READ_ONLY_KEYS, *_IDEMPOTENT_KEYS]
+    if not any(key in metadata for key in hints):
         return True
-    return metadata.get("readOnlyHint") is True or metadata.get("idempotentHint") is True
+    return any(metadata.get(key) is True for key in hints)
 
 
 class ToolRetryMiddleware(AgentMiddleware[AgentState[ResponseT], ContextT, ResponseT]):

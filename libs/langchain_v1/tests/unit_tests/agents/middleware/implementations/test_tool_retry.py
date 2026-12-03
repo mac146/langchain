@@ -1198,6 +1198,24 @@ def test_tool_retry_retries_mcp_tool_marked_safe_to_repeat(hints: dict[str, Any]
     assert _count_calls(middleware, _annotated(**hints)) == 3
 
 
+@pytest.mark.parametrize(
+    ("metadata", "expected_calls"),
+    [
+        # mcp 2.x dumps annotations with snake_case keys
+        ({"read_only_hint": False, "destructive_hint": True, "idempotent_hint": False}, 1),
+        ({"read_only_hint": None, "idempotent_hint": None}, 1),
+        ({"read_only_hint": True, "idempotent_hint": None}, 3),
+        ({"read_only_hint": False, "idempotent_hint": True}, 3),
+    ],
+)
+def test_tool_retry_reads_snake_case_annotations(
+    metadata: dict[str, Any], expected_calls: int
+) -> None:
+    middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
+    tool_ = working_tool.model_copy(update={"metadata": metadata})
+    assert _count_calls(middleware, tool_) == expected_calls
+
+
 def test_tool_retry_retries_tool_without_annotations() -> None:
     middleware = ToolRetryMiddleware(max_retries=2, initial_delay=0.0, jitter=False)
     assert _count_calls(middleware, working_tool) == 3
